@@ -463,6 +463,14 @@ period. An own exercise also carries `exerciseNameFreeText`. `get_progress` is u
 
 ## Changelog
 
+### 1.5.2
+
+- **Clearer key errors:** the tool descriptions and the `UNKNOWN_CAPABILITY_KEY` / `UNKNOWN_EQUIPMENT_KEY` errors of
+  the proposal tools now say that only a key at least one catalog exercise carries counts (see `get_exercise_catalog`).
+- **Credentials in the README:** the setup section no longer suggests a plain-text env file; `CALICOMP_PAT` and
+  `CALICOMP_KEY` come from your password manager through a small launcher script, straight into the MCP process.
+- No new tool, no new dependency, Node still `>=22`.
+
 ### 1.5.1
 
 - **`get_history` leaves deleted rows out:** sessions and set-logs the athlete deleted no longer appear in `sessions`,
