@@ -134,9 +134,13 @@ describe('get_profile: the coach profile from the fetch to the answer', () => {
     fetchMock.mockResolvedValueOnce(new Response(text, { status }));
   };
 
-  async function call(keyB64 = vectors[0].keyB64) {
+  function registered(keyB64 = vectors[0].keyB64) {
     const server = new McpServer({ name: 'test', version: '0.1.0' });
     registerToolGetProfile(server, { ...DUMMY_CFG, keyB64 });
+    return server;
+  }
+
+  async function call(keyB64?: string, server = registered(keyB64)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await (server as any)._registeredTools['get_profile'].handler({});
     const text = result.content[0].text as string;
@@ -225,8 +229,9 @@ describe('get_profile: the coach profile from the fetch to the answer', () => {
   it('switching off takes effect with the next call', async () => {
     respond(200, answer(true, SEX, WEIGHT));
     respond(200, OFF);
-    expect((await call()).body.coachProfile.status).toBe('shared');
-    expect((await call()).body.coachProfile).toStrictEqual({ status: 'not_shared' });
+    const server = registered(); // one registration for the whole run, as in src/index.ts
+    expect((await call(undefined, server)).body.coachProfile.status).toBe('shared');
+    expect((await call(undefined, server)).body.coachProfile).toStrictEqual({ status: 'not_shared' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

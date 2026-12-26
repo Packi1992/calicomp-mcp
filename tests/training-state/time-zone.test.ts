@@ -51,6 +51,11 @@ describe('resolveTimeZoneId', () => {
     expect(resolveTimeZoneId(snapshotWithTimeZone(zone))).toBe(zone);
   });
 
+  it('never takes the zone of the host for a row without a value', () => {
+    const row = { key: TRAINING_TIMEZONE_SETTING_KEY, type: 's' } as DecryptedSnapshot['settings'][number];
+    expect(() => resolveTimeZoneId({ ...mockSnapshot, settings: [row] })).toThrow(TimeZoneUnavailableError);
+  });
+
   it('throws TimeZoneUnavailableError for a value that is no time zone', () => {
     const snapshot = snapshotWithTimeZone('Not/AZone');
     expect(() => resolveTimeZoneId(snapshot)).toThrow(TimeZoneUnavailableError);

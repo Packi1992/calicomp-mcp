@@ -170,6 +170,18 @@ describe('get_half_year_progress: stages and names', () => {
     });
   });
 
+  it('names every exercise of the performance list', async () => {
+    const vector = vectorNamed('performance-direction-and-share-per-muscle');
+    const catalog = halfYearCatalog(vector).map((ex, i) => ({
+      ...ex, nameEn: `Exercise ${i}`, translations: [{ languageCode: 'de', name: `Übung ${i}` }],
+    })) as CatalogExercise[];
+    const { body } = await call(vector, { include: ['exercises'], lang: 'de' }, { catalog });
+    expect(body.exercises.length).toBeGreaterThan(0);
+    for (const exercise of body.exercises) {
+      expect(exercise.exerciseName).toBe(`Übung ${catalog.findIndex((ex) => ex.id === exercise.exerciseId)}`);
+    }
+  });
+
   it('marks every basis except stored goals as estimated', async () => {
     const seen = new Set<string>();
     for (const vector of CORPUS.halfYearProgress) {
