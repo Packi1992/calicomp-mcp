@@ -1296,6 +1296,21 @@ const HalfYearWeeklyVectorSchema = z.strictObject({
 
 export type HalfYearWeeklyVector = z.infer<typeof HalfYearWeeklyVectorSchema>;
 
+/**
+ * `coachProfileCipher`, the two envelopes of the released coach profile (§1.3). A readable vector carries
+ * `expectedDecoded`, one to refuse `expect` and `reason`; `expectedPlaintextString` is `null` when it cannot be decrypted.
+ */
+const CoachProfileCipherVectorSchema = z.strictObject({
+  name: z.string().min(1),
+  field: z.enum(['sex', 'weight']),
+  keyB64: z.string().min(1),
+  ciphertextJson: z.string().min(1),
+  expectedPlaintextString: z.string().min(1).nullable(),
+  expectedDecoded: z.strictObject({ sex: z.enum(['m', 'f']).optional(), kg: z.number().optional() }).optional(),
+  expect: z.literal('unreadable').optional(),
+  reason: z.string().min(1).optional(),
+});
+
 export const CoachPlanningVectorsSchema = z.object({
   _provenance: ProvenanceSchema,
   expansion: z.array(ExpansionVectorSchema).min(1),
@@ -1352,8 +1367,9 @@ export const CoachPlanningVectorsSchema = z.object({
   catalogExerciseLinks: z.object({ parse: z.array(CatalogExerciseLinksParseVectorSchema).min(8) }),
   pureStrength: z.array(PureStrengthVectorSchema).min(11),
   // Phase 188 (plan 188-09): listed for the same reason as every section above; each minimum is the count in the corpus.
-  halfYearProgress: z.array(HalfYearProgressVectorSchema).min(77),
+  halfYearProgress: z.array(HalfYearProgressVectorSchema).min(78),
   halfYearWeekly: z.array(HalfYearWeeklyVectorSchema).min(3),
+  coachProfileCipher: z.array(CoachProfileCipherVectorSchema).min(14),
 });
 
 export type CoachPlanningVectors = z.infer<typeof CoachPlanningVectorsSchema>;

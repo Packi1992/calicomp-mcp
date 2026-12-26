@@ -1,7 +1,7 @@
 /**
  * Authenticated HTTP fetch wrappers for CalisthenicsServer endpoints.
  *
- * Nine functions:
+ * Ten functions:
  *   fetchSnapshot        — GET  /api/mcp/data/pull?exerciseCipher=1      (Bearer PAT)
  *   fetchProfile         — GET  /api/mcp/profile                         (Bearer PAT)
  *   fetchCatalog         — GET  /api/exercises                            (unauthenticated)
@@ -13,8 +13,10 @@
  *   fetchCoachParameters — GET  /api/mcp/coach/parameters                 (Bearer PAT) — Phase 137 STATE-06 read
  *   putCoachParameters   — PUT  /api/mcp/coach/parameters                 (Bearer PAT) — Phase 137 STATE-06 the SECOND
  *                           named exception to propose-only
+ *   fetchCoachProfile    — GET  /api/mcp/coach/profile                    (Bearer PAT) — Phase 188 HIST-09 released
+ *                           sex and body weight, as ciphertext
  *
- * The `/coach/` prefix on these five routes is load-bearing (D-17, protocol v1.11
+ * The `/coach/` prefix on these six routes is load-bearing (D-17, protocol v1.11
  * §5.5), not cosmetic — `GET /api/mcp/suggestions` (unprefixed) is a separate,
  * JWT-only route the app owns; a PAT request there 401s. Never write a helper against
  * the unprefixed path.
@@ -47,6 +49,7 @@ import type {
   SuggestRequestBody,
   SuggestionDtoResponse,
   SuggestionSummaryDtoResponse,
+  CoachProfileResponse,
 } from './types.js';
 import type { CoachParameters } from './coach-parameters.js';
 
@@ -101,6 +104,9 @@ const COACH_SUGGESTIONS_PATH = '/api/mcp/coach/suggestions';
 // to propose-only (Phase 137, STATE-06). Exported: the interface contract 137-05
 // publishes to later Phase 137 plans, unlike its sibling constants above.
 export const COACH_PARAMETERS_PATH = '/api/mcp/coach/parameters';
+
+// Protocol §1.3 "Why the coach profile is here" (Phase 188, HIST-09).
+const COACH_PROFILE_PATH = '/api/mcp/coach/profile';
 
 /** Shared config shape for the three Phase 136 coach-suggestion helpers below. */
 interface CoachSuggestionsConfig {
@@ -308,6 +314,27 @@ export async function fetchCoachParameters(
   if (res.status === 404) return null;
   await assertOk(res, path);
   return res.json() as Promise<{ params: Partial<CoachParameters>; updatedAt: number | null }>;
+}
+
+/**
+ * Ask whether the athlete has released sex and body weight for the coach, and for both envelopes
+ * (Phase 188, HIST-09). Never cached: switching the release off takes effect with the next call.
+ *
+ * A 404 maps to `null`: the server is older than the route. Throws HttpError on any other non-2xx.
+ * The body is returned as it came; `get_profile` checks it.
+ */
+export async function fetchCoachProfile(cfg: CoachSuggestionsConfig): Promise<CoachProfileResponse | null> {
+  const path = COACH_PROFILE_PATH;
+  const res = await fetch(`${cfg.serverUrl}${path}`, {
+    headers: { Authorization: `Bearer ${cfg.pat}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (res.status === 404) return null;
+  await assertOk(res, path);
+  const body = (await res.json()) as CoachProfileResponse | null;
+  // `null` is reserved for the missing route; a 200 without an answer is a failure of its own.
+  if (body === null) throw new Error(`empty answer from ${path}`);
+  return body;
 }
 
 /**

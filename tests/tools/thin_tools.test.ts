@@ -3,7 +3,7 @@
  *   get_profile, list_templates, get_template, get_exercise_catalog
  *
  * Coverage mirrors the <behavior> blocks from 120-07-PLAN.md:
- *   - get_profile:       returns the profile object unchanged (passthrough)
+ *   - get_profile:       every profile field unchanged, plus coachProfile from its own fetch
  *   - list_templates:    excludes deletedAt!=null; correct blockCount/exerciseCount
  *   - get_template:      joins blocks+templateExercises by templateId;
  *                        unknown id → null from pure handler (→ isError in register fn);
@@ -24,7 +24,7 @@
  *   mockCatalog[2]   — Squat   (muscleGroups: quads, glutes); 'de' translation: 'Kniebeuge'
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { McpServer } from '@modelcontextprotocol/server';
 
 // Module mocks — hoisted before static imports by Vitest.
@@ -34,7 +34,7 @@ vi.mock('../../src/cache.js');
 
 import * as cacheModule from '../../src/cache.js';
 import { GetTemplateSchema } from '../../src/schemas.js';
-import { getProfile }          from '../../src/tools/get_profile.js';
+import { getProfile, registerToolGetProfile } from '../../src/tools/get_profile.js';
 import { listTemplates }        from '../../src/tools/list_templates.js';
 import { getTemplate }          from '../../src/tools/get_template.js';
 import { getExerciseCatalog }   from '../../src/tools/get_exercise_catalog.js';
@@ -43,6 +43,7 @@ import { registerToolGetExerciseCatalog } from '../../src/tools/get_exercise_cat
 import { createExerciseNameResolver } from '../../src/exercise-names.js';
 
 import type { CatalogExercise, DecryptedSnapshot, UserProfileResponse } from '../../src/types.js';
+import { loadCoachPlanningVectors } from '../shared-vectors.js';
 import {
   mockSnapshot,
   mockCatalog,
@@ -88,16 +89,166 @@ const UNKNOWN_UUID = '00000000-0000-4000-8000-000000000000';
 // ---------------------------------------------------------------------------
 
 describe('getProfile — pure handler', () => {
-  it('returns the profile object unchanged (passthrough)', () => {
-    const result = getProfile(mockProfile);
-    expect(result).toStrictEqual(mockProfile);
+  it('returns every profile field unchanged beside the coach profile', () => {
+    const result = getProfile(mockProfile, { status: 'not_shared' });
+    expect(result).toStrictEqual({ ...mockProfile, coachProfile: { status: 'not_shared' } });
   });
 
   it('result is JSON-parseable', () => {
-    const result = getProfile(mockProfile);
-    const json = JSON.stringify(result);
+    const json = JSON.stringify(getProfile(mockProfile, { status: 'unavailable' }));
     expect(() => JSON.parse(json)).not.toThrow();
     expect(JSON.parse(json).email).toBe('test@example.com');
+  });
+});
+
+// The answers of the server stand here as the JSON text of protocol §1.3, the same text the server's tests check.
+describe('get_profile: the coach profile from the fetch to the answer', () => {
+  const vectors = loadCoachPlanningVectors().coachProfileCipher;
+  const envelope = (name: string): string => {
+    const vector = vectors.find((v) => v.name === name);
+    if (vector === undefined) throw new Error(`NICHT GEMESSEN: corpus vector ${name} is missing`);
+    return vector.ciphertextJson;
+  };
+  const entry = (payload: string, editedAt: number | null): string =>
+    `{"payload":${JSON.stringify(payload)},"editedAt":${editedAt}}`;
+  const answer = (shared: boolean, sex: string, weight: string): string =>
+    `{"shared":${shared},"sex":${sex},"weight":${weight}}`;
+
+  const SEX = entry(envelope('sex-first-code'), 1_790_000_000_000);
+  const WEIGHT = entry(envelope('weight-with-leading-zero'), null);
+  const OFF = answer(false, 'null', 'null');
+
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.mocked(cacheModule.getSnapshot).mockResolvedValue(MOCK_CACHE);
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const respond = (status: number, text: string | null = null): void => {
+    fetchMock.mockResolvedValueOnce(new Response(text, { status }));
+  };
+
+  async function call(keyB64 = vectors[0].keyB64) {
+    const server = new McpServer({ name: 'test', version: '0.1.0' });
+    registerToolGetProfile(server, { ...DUMMY_CFG, keyB64 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await (server as any)._registeredTools['get_profile'].handler({});
+    const text = result.content[0].text as string;
+    return { isError: result.isError as boolean | undefined, text, body: result.isError ? undefined : JSON.parse(text) };
+  }
+
+  it('shared: both values with the time of their edit, asked with the PAT', async () => {
+    respond(200, answer(true, SEX, WEIGHT));
+    const { body } = await call();
+    expect(body).toStrictEqual({
+      ...mockProfile,
+      coachProfile: {
+        status: 'shared',
+        sex: 'male',
+        sexEditedAt: 1_790_000_000_000,
+        bodyWeightKg: 81.5,
+        bodyWeightEditedAt: null,
+      },
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://example.test/api/mcp/coach/profile');
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${DUMMY_CFG.pat}`);
+  });
+
+  it('shared without envelopes: both values are not given', async () => {
+    respond(200, answer(true, 'null', 'null'));
+    expect((await call()).body.coachProfile).toStrictEqual({
+      status: 'shared',
+      sex: 'not_given',
+      sexEditedAt: null,
+      bodyWeightKg: 'not_given',
+      bodyWeightEditedAt: null,
+    });
+  });
+
+  it('not shared', async () => {
+    respond(200, OFF);
+    expect((await call()).body.coachProfile).toStrictEqual({ status: 'not_shared' });
+  });
+
+  it('not shared discards envelopes that came along', async () => {
+    respond(200, answer(false, SEX, WEIGHT));
+    expect((await call()).body.coachProfile).toStrictEqual({ status: 'not_shared' });
+  });
+
+  it('a server without the route', async () => {
+    respond(404);
+    const { body } = await call();
+    expect(body).toStrictEqual({ ...mockProfile, coachProfile: { status: 'server_without_coach_profile' } });
+  });
+
+  it('any other failure of this one fetch leaves the other fields in place', async () => {
+    respond(500);
+    respond(200, 'no json');
+    respond(200, '{"sex":null,"weight":null}');
+    respond(200, 'null');
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    for (let i = 0; i < 5; i += 1) {
+      const { body } = await call();
+      expect(body, `answer ${i}`).toStrictEqual({ ...mockProfile, coachProfile: { status: 'unavailable' } });
+    }
+  });
+
+  it.each([
+    ['sex-changed-byte', 'weight-without-leading-zero'],
+    ['sex-unknown-code', 'weight-without-leading-zero'],
+    ['sex-unknown-version', 'weight-without-leading-zero'],
+  ])('%s is unreadable for the sex alone', async (sex, weight) => {
+    respond(200, answer(true, entry(envelope(sex), 5), entry(envelope(weight), 6)));
+    expect((await call()).body.coachProfile).toMatchObject({ status: 'shared', sex: 'unreadable', bodyWeightKg: 104 });
+  });
+
+  it.each(['weight-changed-byte', 'weight-unknown-version', 'weight-as-number'])(
+    '%s is unreadable for the weight alone',
+    async (weight) => {
+      respond(200, answer(true, entry(envelope('sex-second-code'), 5), entry(envelope(weight), 6)));
+      expect((await call()).body.coachProfile).toMatchObject({ status: 'shared', sex: 'female', bodyWeightKg: 'unreadable' });
+    },
+  );
+
+  it('a field the answer leaves out is unreadable, never not given', async () => {
+    respond(200, `{"shared":true,"sex":${SEX}}`);
+    expect((await call()).body.coachProfile).toMatchObject({ sex: 'male', bodyWeightKg: 'unreadable' });
+  });
+
+  it('switching off takes effect with the next call', async () => {
+    respond(200, answer(true, SEX, WEIGHT));
+    respond(200, OFF);
+    expect((await call()).body.coachProfile.status).toBe('shared');
+    expect((await call()).body.coachProfile).toStrictEqual({ status: 'not_shared' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('a rejected PAT is an error of the tool', async () => {
+    respond(401);
+    const { isError, text } = await call();
+    expect(isError).toBe(true);
+    expect(text).toBe('Profile error: HTTP 401 from /api/mcp/coach/profile');
+  });
+
+  it('no answer without a readable value contains a plaintext value', async () => {
+    const plaintexts = vectors.flatMap((v) => (v.expectedPlaintextString === null ? [] : [v.expectedPlaintextString]));
+    const secrets = [...plaintexts, '081.50', '81.5', '104', '"male"', '"female"', DUMMY_CFG.pat];
+    // A broken answer that repeats plaintext, a foreign key, and a rejected PAT with a talkative body.
+    respond(200, `${plaintexts.join('')} not json`);
+    respond(200, answer(true, SEX, WEIGHT));
+    respond(401, plaintexts.join(''));
+    const texts = [(await call()).text, (await call(Buffer.alloc(32, 7).toString('base64'))).text, (await call()).text];
+    for (const text of texts) {
+      for (const secret of secrets) expect(text).not.toContain(secret);
+    }
+    expect(texts[1]).toContain('unreadable');
   });
 });
 

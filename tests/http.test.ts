@@ -26,6 +26,7 @@ import {
   fetchSuggestion,
   postWithdraw,
   fetchCoachParameters,
+  fetchCoachProfile,
   putCoachParameters,
   fetchSnapshot,
   HttpError,
@@ -284,6 +285,44 @@ describe('fetchCoachParameters', () => {
       expect(message).toContain('500');
       expect(message).toContain('/api/mcp/coach/parameters');
     }
+  });
+});
+
+describe('fetchCoachProfile', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends a GET with a Bearer Authorization header and an AbortSignal, anew on every call', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { shared: false, sex: null, weight: null }));
+    await fetchCoachProfile(CFG);
+    await fetchCoachProfile(CFG);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [calledUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toBe('https://example.test/api/mcp/coach/profile');
+    expect(init.method).toBeUndefined();
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${CFG.pat}`);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('returns null for a 404, the answer of a server without the route', async () => {
+    fetchMock.mockResolvedValue(emptyResponse(404));
+    expect(await fetchCoachProfile(CFG)).toBeNull();
+  });
+
+  it.each([401, 500])('throws HttpError on a %i with status and path only', async (status) => {
+    fetchMock.mockResolvedValue(jsonResponse(status, { error: 'talkative body' }));
+    const failure = await fetchCoachProfile(CFG).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(HttpError);
+    expect((failure as HttpError).status).toBe(status);
+    expect((failure as Error).message).toBe(`HTTP ${status} from /api/mcp/coach/profile`);
   });
 });
 

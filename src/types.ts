@@ -931,6 +931,34 @@ export interface UserProfileResponse {
   createdAt: number;
 }
 
+/** One released value: an envelope of §1.9 and the time of its edit in the server's clock. */
+export interface CoachProfileEntry {
+  payload: string;
+  editedAt: number | null;
+}
+
+/** `GET /api/mcp/coach/profile` (PAT-authed, protocol §1.3). `null` for a field = the athlete gave no value. */
+export interface CoachProfileResponse {
+  shared: boolean;
+  sex: CoachProfileEntry | null;
+  weight: CoachProfileEntry | null;
+}
+
+/**
+ * What `get_profile` says about the released values (Phase 188, HIST-09). The states are reported
+ * apart and never guessed from each other; only `shared` carries values.
+ */
+export type CoachProfile =
+  | {
+      status: 'shared';
+      sex: 'male' | 'female' | 'not_given' | 'unreadable';
+      /** Epoch ms, `null` when unknown or without a value. */
+      sexEditedAt: number | null;
+      bodyWeightKg: number | 'not_given' | 'unreadable';
+      bodyWeightEditedAt: number | null;
+    }
+  | { status: 'not_shared' | 'server_without_coach_profile' | 'unavailable' };
+
 // ---------------------------------------------------------------------------
 // Propose-only WRITE contract (POST /api/mcp/suggest — PAT-authed)
 // Source: CalisthenicsServer McpDtos.kt SuggestRequest / SuggestionDto (Phase 118, LOCKED)

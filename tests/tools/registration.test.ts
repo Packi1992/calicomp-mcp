@@ -164,7 +164,8 @@ const UNREADABLE_CARRYING_TOOL_NAMES = [
  * Phase 166-09 (MCP-09, GR-MCP-02): they no longer claim to read no encrypted data. Each of
  * them loads the decrypted snapshot (its module reaches `src/crypto.ts` through `src/cache.ts`),
  * and `get_template` and `get_exercise_catalog` output own names and own exercises from it;
- * the claim gate below holds that class.
+ * the claim gate below holds that class. Since 188-11 `get_profile` outputs two decrypted values
+ * itself (`coachProfile`); an unreadable one says so in its own place instead of in a list.
  */
 const UNREADABLE_EXEMPT_TOOL_NAMES = [
   'list_templates',
@@ -577,6 +578,24 @@ describe('tool registration — all 23 tools (14 READ + 9 WRITE)', () => {
         `${name} description should say it carries no unreadable list`,
       ).toContain('carries no unreadable list');
     }
+  });
+
+  it('get_profile says where the athlete releases sex and weight and that no tool can', () => {
+    const description = buildRegisteredServer().get_profile?.description ?? '';
+    for (const part of [
+      'coachProfile',
+      '"Coach may read profile"',
+      '"Coach darf Profil lesen"',
+      'No tool can switch it on',
+      'not_shared',
+      'not_given',
+      'unreadable',
+      'server_without_coach_profile',
+      'unavailable',
+    ]) {
+      expect(description, `description should contain ${part}`).toContain(part);
+    }
+    expect(description).not.toMatch(/[\u2013\u2014]/);
   });
 
   it('get_planned_workouts and get_adherence point to get_template for exercises', () => {
