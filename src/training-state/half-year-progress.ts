@@ -1,7 +1,9 @@
 /**
  * Rule H of protocol §1.11 (Phase 188, plan 188-09; HIST-06): the last 26 weeks against the
  * 26 weeks before. Load per muscle and per capability axis, its direction, and the direction
- * of performance per exercise with its share per muscle.
+ * of performance per exercise with its share per muscle. Targets, stages, weighting state and
+ * the weekly series live in `half-year-targets.ts`, `-milestones.ts`, `-fingerprint.ts` and
+ * `-weekly.ts`.
  *
  * The corpus section `halfYearProgress` (docs/coach-planning-vectors.json) pins the numbers
  * in both languages; its expectations come from the protocol text. A disagreement means the
@@ -23,6 +25,9 @@
 import { MUSCLE_TO_RADAR_CATEGORY, weightFor as muscleWeightFor } from './muscle-balance.js';
 import { weightFor as axisWeightFor } from './capability-balance.js';
 import type { DirectionLabel } from './exercise-progress.js';
+import { halfYearFingerprint } from './half-year-fingerprint.js';
+import { computeMilestones, type Milestone } from './half-year-milestones.js';
+import { computeSessionTargets, type SessionTarget } from './half-year-targets.js';
 import { pureStrengthProgress, type PureStrengthMetric, type PureStrengthSession } from './pure-strength.js';
 import { resolveSetPopulation, type PopulationSet } from './set-population.js';
 import { isStretchOnly, STRETCH_AXIS_KEYS } from './strength-selection.js';
@@ -30,6 +35,9 @@ import type { CatalogExercise, DecryptedSnapshot } from '../types.js';
 
 /** The length of one window: 26 weeks. */
 export const HALF_YEAR_MS = 26 * 7 * 86_400_000;
+
+/** A comparison window whose first week holds no set and that no earlier set precedes is incomplete. */
+const FIRST_WEEK_MS = 7 * 86_400_000;
 
 /** The smallest load in the comparison window from which a direction is measured. */
 const MIN_COMPARISON_LOAD = 20;
@@ -68,9 +76,25 @@ export interface HalfYearProgress {
   strength: Record<string, LoadChange>;
   mobility: Record<string, LoadChange>;
   performance: HalfYearPerformance;
-  /** Goal attainment per session and exercise, and the reached stages: not computed yet. */
-  targets?: { sessionId: string; exerciseId: string; met: boolean; basis: string }[];
-  milestones?: { start: string }[];
+  /** One entry per session and exercise with a goal set, over the whole history. */
+  targets: SessionTarget[];
+  /** At most one per chain: the stage reached in the running window. */
+  milestones: Milestone[];
+  coverage: { running: HalfYearCoverage; comparison: HalfYearCoverage };
+  /** No set in the first week of the comparison window or before: the comparison is incomplete. */
+  comparisonPartial: boolean;
+  /** The weighting state both windows were computed with. */
+  fingerprint: string;
+}
+
+/** What a window's sets could be assigned to. */
+export interface HalfYearCoverage {
+  totalSets: number;
+  /** Left out of the muscles by Rule S. */
+  stretchSets: number;
+  /** Of the others, sets whose exercise has at least one muscle. */
+  muscleSets: number;
+  setsWithoutAxis: number;
 }
 
 /** The sets of the two windows. A set outside both belongs to neither. */
@@ -195,6 +219,16 @@ function performanceShares(
   );
 }
 
+function coverageOf(sets: PopulationSet[]): HalfYearCoverage {
+  const trained = sets.filter((p) => !isStretchOnly(p.exercise));
+  return {
+    totalSets: sets.length,
+    stretchSets: sets.length - trained.length,
+    muscleSets: trained.filter((p) => p.exercise.muscleGroups.length > 0).length,
+    setsWithoutAxis: sets.filter((p) => p.exercise.capabilities.length === 0).length,
+  };
+}
+
 /** Rule H over a snapshot and the effective catalog, at the one time `nowMs`. */
 export function computeHalfYearProgress(
   snapshot: DecryptedSnapshot,
@@ -213,6 +247,8 @@ export function computeHalfYearProgress(
   const comparisonAxes = axisLoads(comparison);
 
   const exercises = exercisePerformance(running);
+  const targets = computeSessionTargets(population, snapshot);
+  const firstWeekEnd = nowMs - 2 * HALF_YEAR_MS + FIRST_WEEK_MS;
 
   return {
     muscles,
@@ -223,5 +259,10 @@ export function computeHalfYearProgress(
     ),
     mobility: changes(STRETCH_AXIS_KEYS, without(runningAxes, isStrength), without(comparisonAxes, isStrength)),
     performance: { exercises, muscles: performanceShares(running, exercises, Object.keys(muscles)) },
+    targets,
+    milestones: computeMilestones(targets, catalogById, nowMs - HALF_YEAR_MS),
+    coverage: { running: coverageOf(running), comparison: coverageOf(comparison) },
+    comparisonPartial: !population.some((p) => p.setLog.createdAt < firstWeekEnd),
+    fingerprint: halfYearFingerprint(catalog),
   };
 }

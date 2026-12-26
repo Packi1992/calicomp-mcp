@@ -7,6 +7,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { halfYearFingerprint } from '../../src/training-state/half-year-fingerprint.js';
+import { chainStageOf } from '../../src/training-state/half-year-milestones.js';
 import { computeHalfYearProgress } from '../../src/training-state/half-year-progress.js';
 import {
   halfYearCatalog,
@@ -55,7 +57,7 @@ describe('computeHalfYearProgress', () => {
     }
 
     for (const { sessionId, exerciseId, met, basis } of targets ?? []) {
-      const actual = result.targets?.find((t) => t.sessionId === sessionId && t.exerciseId === exerciseId);
+      const actual = result.targets.find((t) => t.sessionId === sessionId && t.exerciseId === exerciseId);
       const path = `targets ${sessionId} ${exerciseId}`;
       expect.soft(actual?.met ?? null, `${path} met`).toBe(met);
       expect.soft(actual?.basis ?? null, `${path} basis`).toBe(basis);
@@ -64,7 +66,54 @@ describe('computeHalfYearProgress', () => {
     // The list of milestones is complete, its order is not part of the rule.
     if (milestones !== undefined) {
       const byStart = (a: { start: string }, b: { start: string }) => (a.start < b.start ? -1 : 1);
-      expect.soft([...(result.milestones ?? [])].sort(byStart), 'milestones').toEqual([...milestones].sort(byStart));
+      expect.soft([...result.milestones].sort(byStart), 'milestones').toEqual([...milestones].sort(byStart));
     }
+  });
+});
+
+/** A catalog of invented exercises, one per `[id, easier, harder]`. */
+const chainCatalog = (rows: [string, string | null, string | null][]) =>
+  halfYearCatalog({
+    exercises: rows.map(([id, easierVariantId, harderVariantId]) => ({
+      id,
+      isPredefined: true,
+      defaultMode: 'REPS',
+      muscleGroups: [],
+      capabilities: [],
+      easierVariantId,
+      harderVariantId,
+      deleted: false,
+    })),
+    templates: [],
+    templateExercises: [],
+    sessions: [],
+    setLogs: [],
+  });
+
+describe('chainStageOf', () => {
+  it('ends in a cycle and gives no stage, also for an exercise that leads into it', () => {
+    const catalog = chainCatalog([
+      ['a', 'b', 'b'],
+      ['b', 'a', 'a'],
+      ['c', 'a', null],
+      ['d', 'd', null],
+    ]);
+    const byId = new Map(catalog.map((ex) => [ex.id, ex]));
+    expect(['a', 'b', 'c', 'd'].map((id) => chainStageOf(id, byId))).toEqual([null, null, null, null]);
+  });
+});
+
+describe('halfYearFingerprint', () => {
+  it('is the same for every order of exercises and links', () => {
+    const vector = VECTORS.find((v) => v.name === 'fingerprint-text-form');
+    if (vector === undefined) throw new Error('not measured: the corpus vector fingerprint-text-form is missing');
+    const reversed = halfYearCatalog(vector)
+      .reverse()
+      .map((ex) => ({
+        ...ex,
+        muscleGroups: [...ex.muscleGroups].reverse(),
+        capabilities: [...ex.capabilities].reverse(),
+      }));
+    expect(halfYearFingerprint(reversed)).toBe(vector.expected.fingerprint);
   });
 });
