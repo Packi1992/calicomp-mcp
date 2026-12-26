@@ -513,3 +513,7 @@ npm run lint       # ESLint no-console gate
 npm run typecheck  # tsc --noEmit
 npm test           # vitest run
 ```
+
+**Dependencies:** `@modelcontextprotocol/server` 2.6.0 (pinned) and `zod` 4. The lockfile is checked with npm 12
+(`npx --yes npm@12.2.3 ci`); npm 11 works too. The install scripts of `esbuild` and `fsevents` (macOS only), the
+only ones in the lockfile, are denied in `allowScripts`; build and tests do not need them.
