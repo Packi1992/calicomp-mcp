@@ -71,7 +71,7 @@ async function request<T>(method: string, params: Record<string, unknown>): Prom
   return message.result as T;
 }
 
-async function call(name: string, args: Record<string, unknown>): Promise<{ text: string; reachedNetwork: boolean }> {
+async function call(name: string, args: Args): Promise<{ text: string; reachedNetwork: boolean }> {
   fetchMock.mockClear();
   const result = await request<CallResult>('tools/call', { name, arguments: args });
   return { text: result.content.map((c) => c.text).join('\n'), reachedNetwork: fetchMock.mock.calls.length > 0 };
@@ -140,7 +140,17 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const DAY = '2026-01-05';
 const why = { rationale: 'test' };
 
-describe.each([
+type Args = Record<string, unknown>;
+interface UnionTool {
+  tool: string;
+  discriminator: string;
+  required: string[];
+  fields: string[];
+  valid: Args[];
+  mixed: Args[];
+}
+
+describe.each<UnionTool>([
   {
     tool: 'get_stats',
     discriminator: 'by',
@@ -190,27 +200,27 @@ describe.each([
     const schema = published(tool);
     expect(Object.keys(schema.properties ?? {}).sort()).toStrictEqual(fields);
     expect([...(schema.required ?? [])].sort()).toStrictEqual(required);
-    const branches = valid.map((args) => (args as Record<string, unknown>)[discriminator]);
+    const branches = valid.map((args) => args[discriminator]);
     expect(schema.properties?.[discriminator].enum).toStrictEqual(branches);
   });
 
   it('tells for every field of a single branch which branch it belongs to', () => {
     const properties = published(tool).properties ?? {};
     for (const args of valid) {
-      const branch = String((args as Record<string, unknown>)[discriminator]);
+      const branch = String(args[discriminator]);
       for (const field of Object.keys(args).filter((key) => key !== discriminator && !required.includes(key))) {
         expect(properties[field]?.description, `${field} under ${branch}`).toContain(`"${branch}"`);
       }
     }
   });
 
-  it.each(valid)('runs the handler for %j', async (args) => {
+  it.each<Args>(valid)('runs the handler for %j', async (args) => {
     const { text, reachedNetwork } = await call(tool, args);
     expect(text).not.toContain('Input validation error');
     expect(reachedNetwork).toBe(true);
   });
 
-  it.each(mixed)('rejects the mixed branches %j before the handler', async (args) => {
+  it.each<Args>(mixed)('rejects the mixed branches %j before the handler', async (args) => {
     const { text, reachedNetwork } = await call(tool, args);
     expect(text).toContain('Input validation error');
     expect(reachedNetwork).toBe(false);

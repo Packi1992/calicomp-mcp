@@ -100,6 +100,7 @@
 import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { ProposePlannedUpdateSchema } from '../schemas.js';
+import { flatUnionInput } from './flat-union-input.js';
 import { AUTO_APPLY_NOTICE } from '../auto-apply-notice.js';
 import { getSnapshot, type SnapshotCache } from '../cache.js';
 import { validateRRule, type RRuleRejectionCode } from '../rrule-allowlist.js';
@@ -937,7 +938,7 @@ export function registerToolProposePlannedUpdate(
         'that is not fully intact. The tool itself changes nothing; it sends the proposal to the ' +
         'app. ' +
         AUTO_APPLY_NOTICE,
-      inputSchema: ProposePlannedUpdateSchema,
+      inputSchema: flatUnionInput(ProposePlannedUpdateSchema),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async (args) => {

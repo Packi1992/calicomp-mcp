@@ -1261,8 +1261,8 @@ export const ProposePlannedUpdateSchema = z.discriminatedUnion('intent', [
   z
     .object({
       intent: z.literal('schedule_workout'),
-      templateId: UUID_STRING.optional(),
-      chainSuggestionId: UUID_STRING.optional(),
+      templateId: UUID_STRING.optional().describe('Exactly one of templateId and chainSuggestionId.'),
+      chainSuggestionId: UUID_STRING.optional().describe('Exactly one of templateId and chainSuggestionId.'),
       date: ISO_DATE,
       time: z.string().optional(),
       recurrenceRule: z.string().optional(),
@@ -1285,7 +1285,7 @@ export const ProposePlannedUpdateSchema = z.discriminatedUnion('intent', [
       rootId: UUID_STRING,
       scope: z.enum(['this_and_following', 'whole_series']),
       newRecurrenceRule: z.string().min(1),
-      cutoffDate: ISO_DATE.optional(),
+      cutoffDate: ISO_DATE.optional().describe('Needed when scope is this_and_following.'),
       rationale: z.string().min(1).max(2000),
     })
     .superRefine((val, ctx) => {

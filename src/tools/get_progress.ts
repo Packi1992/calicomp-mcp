@@ -43,6 +43,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import { GetProgressSchema } from '../schemas.js';
+import { flatUnionInput } from './flat-union-input.js';
 import { getSnapshot } from '../cache.js';
 import { writeExportFile } from '../file-channel.js';
 import { loadCoachParameters } from '../coach-parameters.js';
@@ -232,7 +233,7 @@ export function registerToolGetProgress(
         'out stores its target as completedTimeSeconds (since phase 165 the app records a time or ' +
         'repetitions by the mode the set was trained in), so it shows the target and not a measured ' +
         'capacity; only a set trained in MAX is a measured hold time.',
-      inputSchema: GetProgressSchema,
+      inputSchema: flatUnionInput(GetProgressSchema),
       annotations: { readOnlyHint: true },
     },
     async (args) => {
