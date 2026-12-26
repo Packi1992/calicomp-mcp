@@ -255,6 +255,8 @@ export function registerToolGetHalfYearProgress(
         'Every result carries unreadable: rows that could not be decrypted or decoded (entity, id, reason and ' +
         'plaintext routing fields); an empty list means every encrypted row was read. Unreadable sessions and ' +
         'sets are missing from every number. ' +
+        'An unreadable entry "exercise" takes all sets of that own exercise out of the numbers; with an unreadable ' +
+        '"exerciseLinkOverride" the exercise counts with the muscles and axes of the catalog. Name both before any number. ' +
         'An entry with entity "exerciseNameOverride" only takes away that exercise\'s own name; ' +
         'it affects no other field.',
       inputSchema: GetHalfYearProgressSchema,

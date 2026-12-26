@@ -1367,8 +1367,8 @@ export const CoachPlanningVectorsSchema = z.object({
   catalogExerciseLinks: z.object({ parse: z.array(CatalogExerciseLinksParseVectorSchema).min(8) }),
   pureStrength: z.array(PureStrengthVectorSchema).min(11),
   // Phase 188 (plan 188-09): listed for the same reason as every section above; each minimum is the count in the corpus.
-  halfYearProgress: z.array(HalfYearProgressVectorSchema).min(78),
-  halfYearWeekly: z.array(HalfYearWeeklyVectorSchema).min(3),
+  halfYearProgress: z.array(HalfYearProgressVectorSchema).min(80),
+  halfYearWeekly: z.array(HalfYearWeeklyVectorSchema).min(4),
   coachProfileCipher: z.array(CoachProfileCipherVectorSchema).min(14),
 });
 
