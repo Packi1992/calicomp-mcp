@@ -22,6 +22,7 @@ import * as getCoachParametersTool from './tools/get_coach_parameters.js';
 import * as setCoachParametersTool from './tools/set_coach_parameters.js';
 import * as getAdherenceTool from './tools/get_adherence.js';
 import * as getProgressTool from './tools/get_progress.js';
+import * as getHalfYearProgressTool from './tools/get_half_year_progress.js';
 import { ExportDirError, pruneExports, resolveExportDir } from './file-channel.js';
 import { SERVER_NAME, SERVER_VERSION } from './version.js';
 
@@ -72,6 +73,7 @@ getCoachParametersTool.registerToolGetCoachParameters(server, config);
 setCoachParametersTool.registerToolSetCoachParameters(server, config);
 getAdherenceTool.registerToolGetAdherence(server, config);
 getProgressTool.registerToolGetProgress(server, config);
+getHalfYearProgressTool.registerToolGetHalfYearProgress(server, config);
 
 // Protocol §1.5 rule 4: clean up stale export files at every process start, only in the
 // tmpdir directory, never in the directory configured by CALICOMP_EXPORT_DIR (Phase 166).

@@ -1,5 +1,7 @@
 /**
- * Runtime registration test for all 22 CalisthenicsCompanion-MCP tools (13 READ + 9 WRITE).
+ * Runtime registration test for all 23 CalisthenicsCompanion-MCP tools (14 READ + 9 WRITE).
+ *
+ * Phase 188 (plan 188-11, HIST-07) adds the twenty-third tool, `get_half_year_progress`, a READ tool (22 -> 23).
  *
  * Phase 168.1 (plan 168.1-03, D-04) adds the twenty-second tool, `propose_catalog_exercise_links`, a propose-only
  * WRITE tool with the same annotation shape as the other propose tools (21 -> 22).
@@ -78,6 +80,7 @@ import { registerToolGetCoachParameters } from '../../src/tools/get_coach_parame
 import { registerToolSetCoachParameters } from '../../src/tools/set_coach_parameters.js';
 import { registerToolGetAdherence }        from '../../src/tools/get_adherence.js';
 import { registerToolGetProgress }         from '../../src/tools/get_progress.js';
+import { registerToolGetHalfYearProgress } from '../../src/tools/get_half_year_progress.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -103,6 +106,7 @@ const READ_TOOL_NAMES = [
   'get_coach_parameters',
   'get_adherence',
   'get_progress',
+  'get_half_year_progress',
 ] as const;
 
 const WRITE_TOOL_NAMES = [
@@ -142,13 +146,14 @@ type RegisteredToolMap = Record<
 >;
 
 /**
- * Phase 150, D-33 — the six tools that read decrypted snapshot rows (session, set-log,
+ * Phase 150, D-33 — the seven tools that read decrypted snapshot rows (session, set-log,
  * hr-sample, planned-workout, setting) and therefore carry an `unreadable` field.
  */
 const UNREADABLE_CARRYING_TOOL_NAMES = [
   'get_history',
   'get_stats',
   'get_progress',
+  'get_half_year_progress',
   'get_training_state',
   'get_adherence',
   'get_planned_workouts',
@@ -186,8 +191,14 @@ const OVERRIDE_UNREADABLE_SENTENCE_CALENDAR =
   'An entry with entity "exerciseNameOverride" concerns only an own exercise name, which this ' +
   'tool does not output; it affects nothing here.';
 
-/** Phase 166-09 (GR-MCP-04): the four unreadable-list tools that do output own names. */
-const OWN_NAME_UNREADABLE_TOOL_NAMES = ['get_history', 'get_stats', 'get_progress', 'get_training_state'] as const;
+/** Phase 166-09 (GR-MCP-04): the five unreadable-list tools that do output own names. */
+const OWN_NAME_UNREADABLE_TOOL_NAMES = [
+  'get_history',
+  'get_stats',
+  'get_progress',
+  'get_training_state',
+  'get_half_year_progress',
+] as const;
 
 /** Phase 150, D-29 — the two calendar tools that point to `get_template` for exercises. */
 const CALENDAR_TOOL_NAMES = ['get_planned_workouts', 'get_adherence'] as const;
@@ -197,6 +208,7 @@ const EXERCISE_ID_NAMING_TOOL_NAMES = [
   'get_template',
   'get_history',
   'get_progress',
+  'get_half_year_progress',
   'get_training_state',
   'get_stats',
   'get_suggestion',
@@ -460,9 +472,9 @@ function writeToolBinding(
 // Registration tests
 // ---------------------------------------------------------------------------
 
-describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
+describe('tool registration — all 23 tools (14 READ + 9 WRITE)', () => {
   /**
-   * Build a fresh server, register all 22 tools, return the internal tool map.
+   * Build a fresh server, register all 23 tools, return the internal tool map.
    * Each test creates its own server to guarantee isolation.
    */
   function buildRegisteredServer() {
@@ -489,13 +501,14 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
     registerToolSetCoachParameters(server, DUMMY_CFG);
     registerToolGetAdherence(server, DUMMY_CFG);
     registerToolGetProgress(server, DUMMY_CFG);
+    registerToolGetHalfYearProgress(server, DUMMY_CFG);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (server as any)._registeredTools as RegisteredToolMap;
   }
 
-  it('registers exactly 22 tools', () => {
+  it('registers exactly 23 tools', () => {
     const tools = buildRegisteredServer();
-    expect(Object.keys(tools)).toHaveLength(22);
+    expect(Object.keys(tools)).toHaveLength(23);
   });
 
   it('registers all expected tool names', () => {
@@ -534,15 +547,15 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
     }
   });
 
-  it('no tool is registered twice (exactly 22 unique keys)', () => {
+  it('no tool is registered twice (exactly 23 unique keys)', () => {
     const tools = buildRegisteredServer();
     const names = Object.keys(tools);
     const uniqueNames = new Set(names);
-    expect(names).toHaveLength(22);
-    expect(uniqueNames.size).toBe(22);
+    expect(names).toHaveLength(23);
+    expect(uniqueNames.size).toBe(23);
   });
 
-  it('the six snapshot-reading tools describe their unreadable list', () => {
+  it('the seven snapshot-reading tools describe their unreadable list', () => {
     const tools = buildRegisteredServer();
     for (const name of UNREADABLE_CARRYING_TOOL_NAMES) {
       expect(tools[name], `${name} should be registered`).toBeDefined();
@@ -594,13 +607,14 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
   });
 
   it('every tool that can carry an own name names it as data, never as instructions', () => {
-    // Protocol §1.7 "Tool outputs": the six resolver tools carry exerciseOwnName and
+    // Protocol §1.7 "Tool outputs": the seven resolver tools carry exerciseOwnName and
     // exerciseOwnNameLanguage, get_exercise_catalog carries ownName and ownNameLanguage.
     const tools = buildRegisteredServer();
     const ownNameFields: Record<string, string[]> = {
       get_template: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
       get_history: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
       get_progress: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
+      get_half_year_progress: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
       get_stats: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
       get_suggestion: ['exerciseOwnName', 'exerciseOwnNameLanguage'],
       get_training_state: ['exerciseOwnName', 'exerciseOwnNameLanguage', 'appLanguage'],
@@ -645,7 +659,7 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
     },
   );
 
-  it('the six unreadable-list tools are split into own-name and calendar tools', () => {
+  it('the seven unreadable-list tools are split into own-name and calendar tools', () => {
     expect([...OWN_NAME_UNREADABLE_TOOL_NAMES, ...CALENDAR_TOOL_NAMES].sort()).toStrictEqual(
       [...UNREADABLE_CARRYING_TOOL_NAMES].sort(),
     );
@@ -777,7 +791,8 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
     // NICHT GEMESSEN: the gate measured nothing, or could not tell decrypting from plain tools.
     // GEAENDERT in 168-05: 20 -> 21 measured tools (propose_history_correction).
     // GEAENDERT in 168.1-03: 21 -> 22 measured tools (propose_catalog_exercise_links).
-    expect(result.measured, 'NICHT GEMESSEN: not every registered tool was measured').toBe(22);
+    // GEAENDERT in 188-11: 22 -> 23 measured tools (get_half_year_progress).
+    expect(result.measured, 'NICHT GEMESSEN: not every registered tool was measured').toBe(23);
     expect(result.decrypting.length, 'NICHT GEMESSEN: no tool reaches decryption').toBeGreaterThanOrEqual(10);
     expect(result.notDecrypting.length, 'NICHT GEMESSEN: every tool reaches decryption').toBeGreaterThanOrEqual(1);
     // The resolvers of the snapshot tools reach src/crypto.ts through src/cache.ts.
@@ -912,7 +927,7 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
       }
     }
     // The name tools carry the rule instead, without a dash.
-    for (const name of ['get_template', 'get_history', 'get_progress', 'get_training_state', 'get_stats', 'get_suggestion', 'get_exercise_catalog', 'get_adherence', 'get_planned_workouts']) {
+    for (const name of ['get_template', 'get_history', 'get_progress', 'get_half_year_progress', 'get_training_state', 'get_stats', 'get_suggestion', 'get_exercise_catalog', 'get_adherence', 'get_planned_workouts']) {
       expect(tools[name]?.description, name).toContain(APP_LANGUAGE_NAMES_SENTENCE);
     }
     expect(APP_LANGUAGE_NAMES_SENTENCE).not.toMatch(/[\u2013\u2014]/);
@@ -926,7 +941,8 @@ describe('tool registration — all 22 tools (13 READ + 9 WRITE)', () => {
   // unreadable, every tool with own names says so and how to get them, instead of leaving the
   // own names out without a word.
   it.each([
-    'get_template', 'get_history', 'get_progress', 'get_training_state', 'get_stats', 'get_suggestion', 'get_exercise_catalog',
+    'get_template', 'get_history', 'get_progress', 'get_half_year_progress', 'get_training_state', 'get_stats', 'get_suggestion',
+    'get_exercise_catalog',
   ] as const)('%s explains that without lang a missing or unreadable app language leaves own names out', (name) => {
     const description = buildRegisteredServer()[name]?.description ?? '';
     expect(description).toContain(OWN_NAME_APP_LANGUAGE_SENTENCE);

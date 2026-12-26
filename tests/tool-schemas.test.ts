@@ -23,7 +23,7 @@ vi.mock('@modelcontextprotocol/server/stdio', () => ({
   },
 }));
 
-const MIN_TOOLS = 22;
+const MIN_TOOLS = 23;
 const ROOT_COMPOUNDS = ['oneOf', 'anyOf', 'allOf'] as const;
 
 interface PublishedSchema {

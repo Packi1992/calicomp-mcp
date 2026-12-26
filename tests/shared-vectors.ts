@@ -1529,7 +1529,7 @@ export function corpusSnapshot(db: CorpusDatabase): DecryptedSnapshot {
 // Phase 188 (plan 188-09): the databases of the Rule H vectors as MCP inputs
 // ---------------------------------------------------------------------------
 
-type HalfYearDatabase = Pick<
+export type HalfYearDatabase = Pick<
   HalfYearProgressVector,
   'exercises' | 'templates' | 'templateExercises' | 'sessions' | 'setLogs'
 >;

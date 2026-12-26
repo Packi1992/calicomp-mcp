@@ -264,6 +264,19 @@ export const GetProgressSchema = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
+/**
+ * get_half_year_progress: the half-year balance (Phase 188, HIST-07). A plain object, so its
+ * published root stays flat. `include` adds the two long parts; without it the answer is the summary.
+ */
+export const GetHalfYearProgressSchema = z.object({
+  include: z
+    .array(z.enum(['weekly', 'exercises']))
+    .max(2)
+    .optional()
+    .describe('Longer parts to add: "weekly" (load per muscle and week), "exercises" (performance per exercise).'),
+  lang: LANG.optional(),
+});
+
 /** get_exercise_catalog — optional language preference (BCP-47 language tag, 2–5 chars). */
 export const GetExerciseCatalogSchema = z.object({
   lang: z.string().min(2).max(5).optional(),
