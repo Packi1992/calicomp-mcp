@@ -1121,6 +1121,181 @@ const PureStrengthVectorSchema = z.object({
 
 export type PureStrengthVector = z.infer<typeof PureStrengthVectorSchema>;
 
+/**
+ * Phase 188 (plan 188-09): the database of the Rule H sections, protocol §1.11. Objects are strict: a field of the
+ * corpus that this schema does not know fails the load instead of dropping out of the comparison.
+ */
+const HalfYearRoundTargetSchema = z.strictObject({
+  round: z.number().int(),
+  targetReps: z.number().int().optional(),
+  targetTimeSeconds: z.number().int().optional(),
+});
+
+const HalfYearDatabaseShape = {
+  name: z.string().min(1),
+  nowMs: z.number().int(),
+  exercises: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      isPredefined: z.boolean(),
+      defaultMode: z.enum(['REPS', 'TIME', 'MAX']),
+      muscleGroups: z.array(
+        z.strictObject({
+          muscleGroupKey: z.string().min(1),
+          involvementLevel: z.enum(['PRIMARY', 'SECONDARY', 'STABILIZER']).nullable(),
+        }),
+      ),
+      capabilities: z.array(
+        z.strictObject({
+          capabilityAxisKey: z.string().min(1),
+          capabilityLevel: z.enum(['HAUPTREIZ', 'MITTRAINIERT', 'GERING']).nullable(),
+        }),
+      ),
+      easierVariantId: z.string().nullable(),
+      harderVariantId: z.string().nullable(),
+      deleted: z.boolean(),
+    }),
+  ),
+  templates: z.array(z.strictObject({ id: z.string().min(1), deleted: z.boolean() })),
+  templateExercises: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      templateId: z.string().min(1),
+      exerciseId: z.string().min(1),
+      mode: z.enum(['REPS', 'TIME', 'MAX']),
+      targetReps: z.number().int().nullable(),
+      targetTimeSeconds: z.number().int().nullable(),
+      roundTargets: z.array(HalfYearRoundTargetSchema),
+      deleted: z.boolean(),
+    }),
+  ),
+  sessions: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      templateId: z.string().nullable(),
+      startTime: z.number().int(),
+      endTime: z.number().int().nullable(),
+      isQuickChallenge: z.boolean(),
+      isGroupSession: z.boolean(),
+      goals: z
+        .array(
+          z.strictObject({
+            workoutExerciseId: z.string().min(1),
+            exerciseId: z.string().min(1),
+            mode: z.enum(['REPS', 'TIME', 'MAX']),
+            sets: z.number().int(),
+            targetReps: z.number().int().optional(),
+            targetTimeSeconds: z.number().int().optional(),
+            roundTargets: z.array(HalfYearRoundTargetSchema).optional(),
+          }),
+        )
+        .nullable(),
+      deleted: z.boolean(),
+    }),
+  ),
+  setLogs: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      sessionId: z.string().min(1),
+      exerciseId: z.string().nullable(),
+      workoutExerciseId: z.string().nullable(),
+      completedReps: z.number().int().nullable(),
+      completedTimeSeconds: z.number().int().nullable(),
+      weightUsed: z.number().nullable(),
+      createdAt: z.number().int(),
+      deleted: z.boolean(),
+    }),
+  ),
+};
+
+const HalfYearLoadsSchema = z.record(
+  z.string(),
+  z.strictObject({
+    running: z.number().nullable(),
+    comparison: z.number().nullable(),
+    relativeChange: z.number().nullable(),
+    direction: z.enum(['more', 'less', 'same', 'new', 'not_measured']),
+  }),
+);
+
+const HalfYearCoverageSchema = z.strictObject({
+  totalSets: z.number().int(),
+  stretchSets: z.number().int(),
+  muscleSets: z.number().int(),
+  setsWithoutAxis: z.number().int(),
+});
+
+const HalfYearBasisSchema = z.enum(['stored_goals', 'approximation_current_template', 'last_known_goal']);
+
+/** `halfYearProgress`, Rule H without the weekly series; a field that a vector leaves out is not checked. */
+const HalfYearProgressVectorSchema = z.strictObject({
+  ...HalfYearDatabaseShape,
+  expected: z
+    .strictObject({
+      muscles: HalfYearLoadsSchema.optional(),
+      strength: HalfYearLoadsSchema.optional(),
+      mobility: HalfYearLoadsSchema.optional(),
+      performance: z
+        .strictObject({
+          exercises: z.record(
+            z.string(),
+            z.strictObject({
+              metric: z.enum(['reps', 'e1rm', 'timeSeconds']),
+              direction: z.enum(['up', 'down', 'flat', 'insufficient-data']),
+            }),
+          ),
+          muscles: z.record(
+            z.string(),
+            z.strictObject({ improvingShare: z.number().nullable(), judgedShare: z.number().nullable() }),
+          ),
+        })
+        .optional(),
+      milestones: z
+        .array(
+          z.strictObject({
+            start: z.string().min(1),
+            from: z.number().int().nullable(),
+            fromExerciseId: z.string().nullable(),
+            to: z.number().int(),
+            toExerciseId: z.string().min(1),
+            reachedAt: z.number().int(),
+            basis: HalfYearBasisSchema,
+          }),
+        )
+        .optional(),
+      targets: z
+        .array(
+          z.strictObject({
+            sessionId: z.string().min(1),
+            exerciseId: z.string().min(1),
+            met: z.boolean().nullable(),
+            basis: HalfYearBasisSchema.nullable(),
+          }),
+        )
+        .optional(),
+      fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+      coverage: z.strictObject({ running: HalfYearCoverageSchema, comparison: HalfYearCoverageSchema }).optional(),
+      comparisonPartial: z.boolean().optional(),
+    })
+    .refine((expected) => Object.keys(expected).length > 0, 'a vector without an expectation measures nothing'),
+});
+
+export type HalfYearProgressVector = z.infer<typeof HalfYearProgressVectorSchema>;
+
+const HalfYearWeeksSchema = z.record(
+  z.string(),
+  z.array(z.strictObject({ weekKey: z.number().int(), load: z.number() })),
+);
+
+/** `halfYearWeekly`, the weekly series of Rule H, the only part that reads a zone. */
+const HalfYearWeeklyVectorSchema = z.strictObject({
+  ...HalfYearDatabaseShape,
+  timeZoneId: z.string().min(1),
+  expected: z.strictObject({ running: HalfYearWeeksSchema, comparison: HalfYearWeeksSchema }),
+});
+
+export type HalfYearWeeklyVector = z.infer<typeof HalfYearWeeklyVectorSchema>;
+
 export const CoachPlanningVectorsSchema = z.object({
   _provenance: ProvenanceSchema,
   expansion: z.array(ExpansionVectorSchema).min(1),
@@ -1176,6 +1351,9 @@ export const CoachPlanningVectorsSchema = z.object({
   exerciseLinkOverrideDecode: z.array(ExerciseLinkOverrideDecodeVectorSchema).min(12),
   catalogExerciseLinks: z.object({ parse: z.array(CatalogExerciseLinksParseVectorSchema).min(8) }),
   pureStrength: z.array(PureStrengthVectorSchema).min(11),
+  // Phase 188 (plan 188-09): listed for the same reason as every section above; each minimum is the count in the corpus.
+  halfYearProgress: z.array(HalfYearProgressVectorSchema).min(77),
+  halfYearWeekly: z.array(HalfYearWeeklyVectorSchema).min(3),
 });
 
 export type CoachPlanningVectors = z.infer<typeof CoachPlanningVectorsSchema>;
@@ -1344,5 +1522,119 @@ export function corpusSnapshot(db: CorpusDatabase): DecryptedSnapshot {
     hrSamples: [],
     plannedWorkouts: [],
     settings: [{ key: 'training_timezone_id', type: 's', value: 'Europe/Berlin' }],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 188 (plan 188-09): the databases of the Rule H vectors as MCP inputs
+// ---------------------------------------------------------------------------
+
+type HalfYearDatabase = Pick<
+  HalfYearProgressVector,
+  'exercises' | 'templates' | 'templateExercises' | 'sessions' | 'setLogs'
+>;
+
+/**
+ * The effective catalog of a Rule H vector as the tools receive it: live exercises only, an unrated capability link
+ * dropped, a muscle link without a level as `PRIMARY` (both as the server and `cache.ts` deliver them).
+ */
+export function halfYearCatalog(db: HalfYearDatabase): CatalogExercise[] {
+  return db.exercises
+    .filter((ex) => !ex.deleted)
+    .map((ex) => ({
+      id: ex.id,
+      key: ex.id,
+      nameEn: ex.id,
+      mode: ex.defaultMode,
+      usesWeight: false,
+      lastModifiedAt: 0,
+      translations: [],
+      muscleGroups: ex.muscleGroups.map((mg) => ({
+        id: `mg-${mg.muscleGroupKey}`,
+        key: mg.muscleGroupKey,
+        translations: [],
+        involvementLevel: mg.involvementLevel ?? 'PRIMARY',
+      })),
+      equipment: [],
+      isSkill: false,
+      capabilities: ex.capabilities.flatMap((c) =>
+        c.capabilityLevel === null
+          ? []
+          : [
+              {
+                id: `ax-${c.capabilityAxisKey}`,
+                key: c.capabilityAxisKey,
+                translations: [],
+                capabilityLevel: c.capabilityLevel,
+              },
+            ],
+      ),
+      ...(ex.easierVariantId !== null ? { easierVariantId: ex.easierVariantId } : {}),
+      ...(ex.harderVariantId !== null ? { harderVariantId: ex.harderVariantId } : {}),
+      origin: ex.isPredefined ? ('CATALOG' as const) : ('CUSTOM' as const),
+    }));
+}
+
+/** The decrypted snapshot of a Rule H vector; `deleted: true` becomes a `deletedAt`, `null` an absent key. */
+export function halfYearSnapshot(db: HalfYearDatabase): DecryptedSnapshot {
+  const times = { createdAt: 0, updatedAt: 0 };
+  const deletion = (row: { deleted: boolean }) => (row.deleted ? { deletedAt: 1 } : {});
+  return {
+    syncedAt: 0,
+    exercises: [],
+    exerciseTranslations: [],
+    templates: db.templates.map((t) => ({
+      id: t.id,
+      name: t.id,
+      isFavoriteForWatch: false,
+      ...times,
+      ...deletion(t),
+    })),
+    blocks: [],
+    templateExercises: db.templateExercises.map((te, i) => ({
+      id: te.id,
+      templateId: te.templateId,
+      exerciseId: te.exerciseId,
+      exerciseSource: 'CATALOG',
+      mode: te.mode,
+      ...(te.targetReps !== null ? { targetReps: te.targetReps } : {}),
+      ...(te.targetTimeSeconds !== null ? { targetTimeSeconds: te.targetTimeSeconds } : {}),
+      ...(te.roundTargets.length > 0 ? { roundTargets: te.roundTargets } : {}),
+      restTimeSeconds: 0,
+      sets: 1,
+      orderIndex: i,
+      ...times,
+      ...deletion(te),
+    })),
+    sessions: db.sessions.map((s) => ({
+      id: s.id,
+      ...(s.templateId !== null ? { templateId: s.templateId } : {}),
+      startTime: s.startTime,
+      ...(s.endTime !== null ? { endTime: s.endTime } : {}),
+      isManual: false,
+      isCorrected: false,
+      isQuickChallenge: s.isQuickChallenge,
+      isGroupSession: s.isGroupSession,
+      goalSnapshot: s.goals,
+      ...times,
+      ...deletion(s),
+    })),
+    setLogs: db.setLogs.map((sl) => ({
+      id: sl.id,
+      sessionId: sl.sessionId,
+      ...(sl.exerciseId !== null ? { exerciseId: sl.exerciseId } : {}),
+      ...(sl.workoutExerciseId !== null ? { workoutExerciseId: sl.workoutExerciseId } : {}),
+      completedReps: sl.completedReps,
+      completedTimeSeconds: sl.completedTimeSeconds,
+      weightUsed: sl.weightUsed,
+      startedAt: null,
+      measuredTimeSeconds: null,
+      createdAt: sl.createdAt,
+      updatedAt: sl.createdAt,
+      ...deletion(sl),
+    })),
+    hrSamples: [],
+    plannedWorkouts: [],
+    settings: [],
   };
 }
