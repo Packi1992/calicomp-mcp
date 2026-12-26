@@ -41,7 +41,7 @@
  *           shape without the payload building or hashing).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { WithdrawSuggestionSchema } from '../schemas.js';
 import { postWithdraw, HttpError } from '../http.js';
 

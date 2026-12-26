@@ -41,7 +41,7 @@
  * `getTemplate` WITHOUT a resolver and is therefore unaffected by this addition.
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetTemplateSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import { createExerciseNameResolver, type ExerciseNameFields, type ExerciseNameResolver } from '../exercise-names.js';

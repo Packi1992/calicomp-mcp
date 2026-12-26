@@ -42,7 +42,7 @@
  * Patterns: RESEARCH.md §Tool Registration API, PATTERNS.md §get_exercise_catalog (lines 383–404)
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetExerciseCatalogSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import {

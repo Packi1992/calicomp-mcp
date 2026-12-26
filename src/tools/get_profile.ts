@@ -16,7 +16,7 @@
  * Patterns: RESEARCH.md §Tool Registration API, PATTERNS.md §get_profile (lines 282–303)
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetProfileSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import type { UserProfileResponse } from '../types.js';

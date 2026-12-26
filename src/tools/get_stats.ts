@@ -101,7 +101,7 @@
  *           PATTERNS.md §src/tools/get_stats.ts lines 366–379
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetStatsSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import { bestE1rm } from '../e1rm.js';

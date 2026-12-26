@@ -98,7 +98,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { ProposePlannedUpdateSchema } from '../schemas.js';
 import { AUTO_APPLY_NOTICE } from '../auto-apply-notice.js';
 import { getSnapshot, type SnapshotCache } from '../cache.js';

@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { validateRRule } from '../src/rrule-allowlist.js';
 import { loadCoachPlanningVectors } from './shared-vectors.js';
 

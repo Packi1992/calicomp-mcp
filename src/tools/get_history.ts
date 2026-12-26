@@ -59,7 +59,7 @@
  *           PATTERNS.md §src/tools/get_history.ts lines 327–362
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetHistorySchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import { writeExportFile } from '../file-channel.js';

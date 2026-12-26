@@ -41,7 +41,7 @@
  *           follows for this tool's own `kind` discriminator)
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetProgressSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import { writeExportFile } from '../file-channel.js';

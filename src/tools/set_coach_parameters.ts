@@ -52,7 +52,7 @@
  *           isError handling without echoing the rejected input).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { SetCoachParametersSchema } from '../schemas.js';
 import { putCoachParameters, HttpError } from '../http.js';
 import {

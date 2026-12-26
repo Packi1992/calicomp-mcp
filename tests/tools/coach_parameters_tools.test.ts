@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 
 // Module mock — hoisted before static imports by Vitest. Both fetchCoachParameters
 // (used internally by loadCoachParameters, coach-parameters.ts) and

@@ -62,7 +62,7 @@
  *           exercise-names.ts (the shared resolver every 150-05/150-06 tool builds).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetSuggestionSchema } from '../schemas.js';
 import { fetchSuggestion } from '../http.js';
 import { getSnapshot } from '../cache.js';

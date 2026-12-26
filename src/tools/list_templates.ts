@@ -14,7 +14,7 @@
  * Patterns: RESEARCH.md §Tool Registration API, PATTERNS.md §list_templates (line 322)
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { ListTemplatesSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import type { DecryptedSnapshot } from '../types.js';

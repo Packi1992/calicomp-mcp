@@ -31,7 +31,7 @@
  * Patterns: RESEARCH.md §Tool Registration API, PATTERNS.md §list_templates/get_template.
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetSuggestionsSchema } from '../schemas.js';
 import { fetchSuggestions } from '../http.js';
 import type { SuggestionSummaryDtoResponse } from '../types.js';

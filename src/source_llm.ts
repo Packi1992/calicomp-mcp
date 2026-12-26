@@ -12,11 +12,11 @@
  * module truncates defensively client-side (T-121-05a) to avoid a raw DB
  * length-constraint 500 from an oversized or misbehaving MCP host.
  *
- * Source: node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
- * (verified against installed SDK 1.29.0 — see RESEARCH.md Pattern 2).
+ * Source: `Server.getClientVersion` in @modelcontextprotocol/server 2.6.0. It is marked deprecated there in favour of
+ * `ctx.mcpReq.envelope` (protocol 2026-07-28); on a stdio connection with `initialize` it keeps returning clientInfo.
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 const SOURCE_LLM_MAX_LEN = 64;
 

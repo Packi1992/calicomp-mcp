@@ -32,7 +32,7 @@
  * Patterns: RESEARCH.md Pattern 1 (registerTool convention), Pattern 6 (catalog dedupe).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { ProposeNewExerciseSchema } from '../schemas.js';
 import { AUTO_APPLY_NOTICE } from '../auto-apply-notice.js';
 import { getSnapshot } from '../cache.js';

@@ -30,7 +30,7 @@
  * stdout), T-166-25 (an unknown key is named, never the payload), T-166-26, T-166-27.
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { ProposeExerciseUpdateSchema } from '../schemas.js';
 import { AUTO_APPLY_NOTICE } from '../auto-apply-notice.js';
 import { getSnapshot } from '../cache.js';

@@ -22,7 +22,7 @@
  *           parameters route, never the encrypted-snapshot cache).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetCoachParametersSchema } from '../schemas.js';
 import { loadCoachParameters, describeCoachParameters, type CoachParametersDescription } from '../coach-parameters.js';
 

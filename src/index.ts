@@ -1,5 +1,5 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { McpServer } from '@modelcontextprotocol/server';
 import * as getHistoryTool        from './tools/get_history.js';
 import * as getStatsTool          from './tools/get_stats.js';
 import * as getProfileTool        from './tools/get_profile.js';

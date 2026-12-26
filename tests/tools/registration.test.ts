@@ -39,7 +39,7 @@
  *      set_coach_parameters.ts), so this test checks its effect (undefined, not true)
  *      rather than a literal value equal to the token's own name.
  *
- * Introspection: the MCP SDK v1.29.0 stores registered tools in the
+ * Introspection: the MCP SDK (@modelcontextprotocol/server 2.6.0) stores registered tools in the
  * `_registeredTools` property (keyed by tool name → RegisteredTool).
  * Although `_registeredTools` is marked private in the TypeScript declaration,
  * it is a plain JS object accessible for test purposes via `(server as any)`.
@@ -53,7 +53,7 @@ import { z } from 'zod';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { permissionClassificationSection } from '../shared-vectors.js';
 
 import { registerToolGetHistory }         from '../../src/tools/get_history.js';

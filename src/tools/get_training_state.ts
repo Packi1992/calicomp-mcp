@@ -47,7 +47,7 @@
  *           registerTool… split, coach-parameter loading, error handling)
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { GetTrainingStateSchema } from '../schemas.js';
 import { getSnapshot } from '../cache.js';
 import { loadCoachParameters, type CoachParameters } from '../coach-parameters.js';

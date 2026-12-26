@@ -63,7 +63,7 @@
  * inline new-exercise dedupe), Pitfall 3 (SC5 mocked-response approach).
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { ProposePlanUpdateSchema } from '../schemas.js';
 import { AUTO_APPLY_NOTICE } from '../auto-apply-notice.js';
 import { getSnapshot } from '../cache.js';
