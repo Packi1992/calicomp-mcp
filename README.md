@@ -16,12 +16,14 @@ CalisthenicsCompanion-MCP/
 ├── src/
 │   ├── index.ts          # Fail-fast entry point, MCP server setup
 │   ├── crypto.ts         # AES-256-GCM decrypt (parity with Android CryptoManager)
-│   ├── http.ts           # Authenticated HTTP client for /api/mcp/data/pull
+│   ├── http.ts           # HTTP client for the /api/mcp routes and the public catalog
+│   ├── coach-profile-cipher.ts # Decoders of the released sex and body weight
 │   ├── cache.ts          # In-memory snapshot cache (TTL 60 s)
 │   ├── types.ts          # TypeScript types (DecryptedSnapshot, etc.)
 │   ├── schemas.ts        # Zod schemas for tool inputs
 │   ├── e1rm.ts           # Epley e1RM formula (parity with Android)
-│   └── tools/            # Tool handlers (get_profile, list_templates, …)
+│   ├── training-state/   # Evaluations shared with the app (half-year balance, streak, …)
+│   └── tools/            # Tool handlers (get_profile, get_half_year_progress, …)
 ├── tests/
 │   ├── startup.test.ts   # Fail-fast env-check spawn tests
 │   ├── crypto.test.ts    # AES-256-GCM cross-language parity fixture test
@@ -461,7 +463,58 @@ axis, per exercise `{ exerciseId, name, setCount, metric, direction }`. It is ne
 `insufficient-data`; `direction` rests on the last 12 sessions of the whole history, whatever the
 period. An own exercise also carries `exerciseNameFreeText`. `get_progress` is unchanged.
 
+## New in phase 188 (since 1.6.0)
+
+### The half-year balance
+
+The new tool `get_half_year_progress` compares the last 26 weeks with the 26 weeks before, by the same
+rule as the app's history (Rule H in § 1.11 of `docs/COACH-PLANNING-PROTOCOL.md`, version 1.62). One call
+returns:
+
+| Key | Content |
+|---|---|
+| `muscles` | per muscle the load of both half-years, the change, its direction, and the shares `improvingShare` and `judgedShare` of performance |
+| `strength`, `mobility` | the same loads per capability axis, in two groups; `strength.pureStrength` counts the sets of exercises without an axis |
+| `milestones` | stages reached in progression chains in the running half-year, with `estimated: true` when the target was not stored at that time |
+| `notes` | sentences for what the numbers cannot carry: no training, no comparison, or an incomplete one |
+| `coverage`, `comparisonPartial` | how many sets could be assigned, and whether the comparison half-year is complete |
+| `fingerprint`, `catalogMatch` | the catalog state of the numbers, and whether the app computed with the same one: `same`, `different` (then with `appFingerprint`) or `unknown` |
+
+`include: ["exercises"]` adds the direction of performance per exercise, `include: ["weekly"]` the load per
+muscle and week. Only the weekly series needs the athlete's time zone; without a readable one it is `null` and
+`weeklyUnavailableReason` says why. `catalogMatch` stays `unknown` until an app that writes its catalog state has synced.
+
+### Sex and body weight, only when released
+
+`get_profile` carries a new key `coachProfile`. The athlete decides in the app, under Settings, Profile, with the
+switch "Coach may read profile"; it is off until they switch it on. The server hands both values out only while it
+is on, encrypted with the account key, and the MCP decrypts them locally. No tool can change the switch.
+
+| `coachProfile.status` | Meaning |
+|---|---|
+| `shared` | released: `sex` (`male`, `female`) and `bodyWeightKg` (a number), each with the time of its edit; `not_given` when the athlete entered nothing, `unreadable` when a value could not be decrypted or decoded |
+| `not_shared` | the athlete has not released them |
+| `server_without_coach_profile` | the server does not know the route `GET /api/mcp/coach/profile` yet (protocol 1.62) |
+| `unavailable` | this one request failed; the other profile fields are complete |
+
+The answer is asked anew on every call and never cached, so switching off takes effect with the next call. What a
+conversation has already read stays in that conversation.
+
+### New SDK
+
+The server runs on `@modelcontextprotocol/server` 2.6.0 instead of `@modelcontextprotocol/sdk` 1. Every input schema
+has a plain object at its root, so clients whose API refuses `oneOf` there can load all 23 tools. A call of a
+tool that does not exist now answers with a JSON-RPC error (`-32602`) instead of a result with `isError: true`.
+
 ## Changelog
+
+### 1.6.0
+
+- **Half-year balance:** the new tool `get_half_year_progress`.
+- **Released profile:** `get_profile` returns sex and body weight in `coachProfile` while the athlete has released them;
+  needs a server with protocol 1.62.
+- **SDK 2:** `@modelcontextprotocol/server` 2.6.0, flat input schemas, a protocol error for an unknown tool.
+- See [New in phase 188](#new-in-phase-188-since-160). Node still `>=22`.
 
 ### 1.5.2
 
