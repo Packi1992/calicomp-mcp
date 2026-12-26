@@ -37,7 +37,7 @@ export const TRAINING_TIMEZONE_SETTING_KEY = 'training_timezone_id';
  * Thrown when the athlete's IANA time zone cannot be resolved from the decrypted
  * snapshot — either because the app has never synced `settings` (or predates the
  * `training_timezone_id` key), or because the synced value is not a zone
- * `Intl.supportedValuesOf('timeZone')` recognizes. Never falls back to the MCP
+ * `Intl.DateTimeFormat` accepts. Never falls back to the MCP
  * process's own host zone (Protocol §1.4 Rule 3) — that substitution is exactly
  * what this error class exists to rule out.
  */
@@ -49,11 +49,25 @@ export class TimeZoneUnavailableError extends Error {
 }
 
 /**
+ * Asked at `Intl.DateTimeFormat` and not at `Intl.supportedValuesOf('timeZone')`: that list carries one name per zone,
+ * so `UTC` and `Asia/Kolkata`, which a phone does send, are missing from it.
+ */
+function isKnownZone(value: unknown): value is string {
+  if (typeof value !== 'string') return false; // `undefined` would silently mean the host's zone
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolve the athlete's IANA time-zone identifier from a decrypted snapshot's
  * `settings` array.
  *
  * @throws TimeZoneUnavailableError if the `training_timezone_id` key is missing, or its
- *   value is not a zone `Intl.supportedValuesOf('timeZone')` recognizes.
+ *   value is not a zone `Intl.DateTimeFormat` accepts.
  */
 export function resolveTimeZoneId(snapshot: DecryptedSnapshot): string {
   const row = snapshot.settings.find((s) => s.key === TRAINING_TIMEZONE_SETTING_KEY);
@@ -64,8 +78,7 @@ export function resolveTimeZoneId(snapshot: DecryptedSnapshot): string {
         'zone; the athlete must open the app once so it can sync.',
     );
   }
-  const knownZones = Intl.supportedValuesOf('timeZone');
-  if (!knownZones.includes(row.value)) {
+  if (!isKnownZone(row.value)) {
     throw new TimeZoneUnavailableError(
       `Synchronized settings key "${TRAINING_TIMEZONE_SETTING_KEY}" carries an unrecognized ` +
         `time-zone value — this is not a valid IANA zone identifier (Protocol §1.4 Rule 3).`,

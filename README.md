@@ -514,6 +514,7 @@ tool that does not exist now answers with a JSON-RPC error (`-32602`) instead of
 - **Released profile:** `get_profile` returns sex and body weight in `coachProfile` while the athlete has released them;
   needs a server with protocol 1.62.
 - **SDK 2:** `@modelcontextprotocol/server` 2.6.0, flat input schemas, a protocol error for an unknown tool.
+- **Time zones:** second names such as `UTC` and `Asia/Kolkata` are accepted; the tools with calendar days failed on them.
 - See [New in phase 188](#new-in-phase-188-since-160). Node still `>=22`.
 
 ### 1.5.2

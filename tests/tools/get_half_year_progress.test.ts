@@ -139,8 +139,7 @@ describe('get_half_year_progress: from the snapshot to the answer', () => {
   });
 
   it.each(CORPUS.halfYearWeekly)('returns the weekly series of the corpus vector $name', async (vector) => {
-    // `resolveTimeZoneId` does not know the name "UTC" (Intl.supportedValuesOf lists no alias); Abidjan is UTC all year.
-    const zone = vector.timeZoneId === 'UTC' ? 'Africa/Abidjan' : vector.timeZoneId;
+    const zone = vector.timeZoneId;
     const { body } = await call(vector, { include: ['weekly'] }, { settings: [zoneRow(zone)] });
     for (const window of ['running', 'comparison'] as const) {
       for (const [muscle, weeks] of Object.entries(vector.expected[window])) {

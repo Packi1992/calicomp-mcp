@@ -47,7 +47,11 @@ describe('resolveTimeZoneId', () => {
     expect(message).not.toMatch(/CALICOMP_(PAT|KEY)/);
   });
 
-  it('throws TimeZoneUnavailableError for a value Intl.supportedValuesOf("timeZone") does not recognize', () => {
+  it.each(['UTC', 'Asia/Kolkata', 'Asia/Calcutta', 'Europe/Kyiv'])('accepts %s, also when it is a second name of its zone', (zone) => {
+    expect(resolveTimeZoneId(snapshotWithTimeZone(zone))).toBe(zone);
+  });
+
+  it('throws TimeZoneUnavailableError for a value that is no time zone', () => {
     const snapshot = snapshotWithTimeZone('Not/AZone');
     expect(() => resolveTimeZoneId(snapshot)).toThrow(TimeZoneUnavailableError);
   });
