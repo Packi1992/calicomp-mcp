@@ -111,6 +111,25 @@ describe('pureStrengthProgress', () => {
   }
 });
 
+describe('pureStrengthProgress: order and cut', () => {
+  const session = (id: string, startTime: number, reps: number) => ({
+    id,
+    startTime,
+    sets: [{ reps, timeSec: null, weight: null }],
+  });
+
+  it('sessions with the same start time stand in the order of their id', () => {
+    const sessions = [session('d', 5, 4), session('b', 5, 2), session('c', 5, 3), session('a', 5, 1)];
+    expect(pureStrengthProgress(sessions, 'REPS').values).toEqual([1, 2, 3, 4]);
+  });
+
+  it('reads the last 12 sessions unless told otherwise', () => {
+    const sessions = Array.from({ length: 14 }, (_, i) => session(`s-${i}`, i, i));
+    expect(pureStrengthProgress(sessions, 'REPS').values).toHaveLength(12);
+    expect(pureStrengthProgress(sessions, 'REPS', Infinity).values).toHaveLength(14);
+  });
+});
+
 describe('computePureStrength', () => {
   it('a pull up that carries usesWeight and was trained without weight shows a direction', () => {
     const pullUp = buildExercise({ id: EXERCISE_ID, usesWeight: true });

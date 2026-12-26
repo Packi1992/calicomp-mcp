@@ -33,7 +33,8 @@
  * target, exactly like `ProgressionAnalyzer`'s `rt?.field ?: exercise.field`), otherwise
  * against the entry's own target directly. If nothing ends up counted — no goal snapshot AND
  * no live template to approximate against, or simply no set logs match any goal entry —
- * `goalAttainment` is `null`, never a fabricated `0/0`.
+ * `goalAttainment` is `null`, never a fabricated `0/0`. The goal list, the target of a round
+ * and the check live in `goal-sets.ts`, shared with Rule H (Phase 188).
  *
  * The comment never travels here (D-26/D-27) — only `hasComment`. A session missing
  * `feedback` altogether (a fixture predating this field) reads `never_asked` on both scales,
@@ -61,6 +62,7 @@ import type {
   SessionScaleFeedback,
 } from '../types.js';
 import { classifySession, buildTemplateIndex, type TemplateStatus } from '../session-kind.js';
+import { goalsOfSession, meetsTarget, roundTarget, type GoalAttainmentBasis } from './goal-sets.js';
 import { toCalendarDay } from './time-zone.js';
 import type { ExerciseNameFields, ExerciseNameResolver } from '../exercise-names.js';
 
@@ -84,9 +86,6 @@ interface CountedSet {
   exerciseId: string;
   achieved: boolean;
 }
-
-/** The basis a session's goal attainment was computed against (D-28/D-29). */
-export type GoalAttainmentBasis = 'stored_goals' | 'approximation_current_template';
 
 /** `computeGoalAttainment`'s result shape. */
 export interface GoalAttainmentResult {
@@ -126,28 +125,6 @@ export interface TemplateFeedbackSeries {
 }
 
 /**
- * Builds the approximation goal list (D-29) from the template's CURRENT, live
- * template-exercises — used only when the session carries no stored goal snapshot. Mirrors
- * `SessionGoal`'s own field names; `roundTargets` is passed through unchanged (same shape as
- * `SessionGoalRoundTarget`).
- */
-function buildApproximationGoals(session: DecryptedSession, snapshot: DecryptedSnapshot): SessionGoal[] {
-  if (session.templateId === undefined) return [];
-  return snapshot.templateExercises
-    .filter((te) => te.templateId === session.templateId && te.deletedAt == null)
-    .map((te) => ({
-      workoutExerciseId: te.id,
-      exerciseId: te.exerciseId,
-      mode: te.mode,
-      sets: te.sets,
-      targetReps: te.targetReps,
-      targetTimeSeconds: te.targetTimeSeconds,
-      targetWeight: te.targetWeight,
-      roundTargets: te.roundTargets,
-    }));
-}
-
-/**
  * Evaluates every set log of `session` against its goal (stored snapshot or the current-
  * template approximation), returning only the sets that COUNT (D-27/D-28/D-29: a
  * `workoutExerciseId` resolving to a non-`MAX` goal entry that carries a target for its own
@@ -159,9 +136,7 @@ function evaluateGoalSets(
   setLogs: DecryptedSetLog[],
   snapshot: DecryptedSnapshot,
 ): { basis: GoalAttainmentBasis; countedSets: CountedSet[] } {
-  const storedGoals = session.goalSnapshot ?? null;
-  const basis: GoalAttainmentBasis = storedGoals !== null ? 'stored_goals' : 'approximation_current_template';
-  const goals = storedGoals ?? buildApproximationGoals(session, snapshot);
+  const { basis, goals } = goalsOfSession(session, snapshot);
   const goalsByWorkoutExerciseId = new Map(goals.map((g) => [g.workoutExerciseId, g]));
 
   const candidates = setLogs
@@ -181,20 +156,9 @@ function evaluateGoalSets(
     const n = (ordinalByWorkoutExerciseId.get(workoutExerciseId) ?? 0) + 1;
     ordinalByWorkoutExerciseId.set(workoutExerciseId, n);
 
-    const roundRow = goal.roundTargets?.find((r) => r.round === n);
-    const targetReps = roundRow?.targetReps ?? goal.targetReps;
-    const targetTimeSeconds = roundRow?.targetTimeSeconds ?? goal.targetTimeSeconds;
-
-    if (goal.mode === 'REPS' && targetReps !== undefined) {
-      countedSets.push({
-        exerciseId: goal.exerciseId,
-        achieved: setLog.completedReps !== null && setLog.completedReps >= targetReps,
-      });
-    } else if (goal.mode === 'TIME' && targetTimeSeconds !== undefined) {
-      countedSets.push({
-        exerciseId: goal.exerciseId,
-        achieved: setLog.completedTimeSeconds !== null && setLog.completedTimeSeconds >= targetTimeSeconds,
-      });
+    const target = roundTarget(goal, n);
+    if (target !== null) {
+      countedSets.push({ exerciseId: goal.exerciseId, achieved: meetsTarget(setLog, target) });
     }
     // Any other mode, or a target-less entry for its own mode, counts toward neither side.
   }

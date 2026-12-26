@@ -6,9 +6,11 @@
  * session recorded without one ("templateless"), or a QuickChallenge
  * (`isQuickChallenge`). The order is fixed and deliberate (D-01): `isQuickChallenge` is
  * checked FIRST — a QuickChallenge that also happens to carry a `templateId` is still
- * `quick_challenge`, never `template`. Group-workout sessions have no server-side
- * indicator distinguishing them from ordinary templateless training (Roadmap, deferred
- * idea in 150-CONTEXT.md) and are deliberately left in `templateless`.
+ * `quick_challenge`, never `template`. A group session carries its mark `gs` only inside the
+ * encrypted payload (`isGroupSession`, read since protocol 1.62). The mark does NOT change
+ * `sessionKind`: a group session without a template stays `templateless` for the existing
+ * tools. Rule H (protocol §1.11) asks the mark through `takesPartInGoalSets`, so a group
+ * session is never taken for a free one there.
  *
  * This module does NOT use `analysis/session-template-backfill.ts` — that module performs
  * similarity-based, ex-post assignment of a session to the template it most resembles.
@@ -34,6 +36,7 @@
  *   buildTemplateIndex   — SyncTemplateDto[] -> Map<id, dto>, including tombstones
  *   classifySession      — the D-01/D-02 classifier
  *   matchesSessionFilter — the D-04 filter predicate for get_history/get_progress
+ *   takesPartInGoalSets  — neither a QuickChallenge nor a group session (Rule H)
  */
 
 import type { SyncTemplateDto } from './types.js';
@@ -54,6 +57,8 @@ export type TemplateStatus = 'live' | 'deleted' | 'unknown';
 export interface ClassifiableSession {
   templateId?: string;
   isQuickChallenge: boolean;
+  /** The group mark (`gs`); an absent field reads as `false`. */
+  isGroupSession?: boolean;
 }
 
 /**
@@ -119,4 +124,12 @@ export function matchesSessionFilter(
     }
   }
   return true;
+}
+
+/**
+ * Whether a session can give goal sets and stored goals to Rule H (protocol §1.11 "Goal
+ * sets", "Last known target"): every session except QuickChallenges and group sessions.
+ */
+export function takesPartInGoalSets(session: ClassifiableSession): boolean {
+  return !session.isQuickChallenge && session.isGroupSession !== true;
 }

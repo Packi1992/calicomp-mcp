@@ -7,10 +7,12 @@
  *   - matchesSessionFilter: templateId matched directly, sessionKind matched via
  *     classifySession, both optional and AND-combined; never requires the template to
  *     exist (D-04).
+ *   - takesPartInGoalSets: quick challenges and group sessions give no goal set (protocol
+ *     §1.11 Rule H).
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildTemplateIndex, classifySession, matchesSessionFilter } from '../src/session-kind.js';
+import { buildTemplateIndex, classifySession, matchesSessionFilter, takesPartInGoalSets } from '../src/session-kind.js';
 import type { SyncTemplateDto } from '../src/types.js';
 
 const LIVE_TEMPLATE: SyncTemplateDto = {
@@ -119,5 +121,21 @@ describe('matchesSessionFilter', () => {
         { templateId: 'tpl-live', sessionKind: 'templateless' },
       ),
     ).toBe(false);
+  });
+});
+
+describe('takesPartInGoalSets', () => {
+  it.each([
+    { label: 'a free session', session: { isQuickChallenge: false, isGroupSession: false }, expected: true },
+    { label: 'a session without the group mark', session: { isQuickChallenge: false }, expected: true },
+    { label: 'a template session', session: { templateId: 'tpl-live', isQuickChallenge: false }, expected: true },
+    { label: 'a group session', session: { isQuickChallenge: false, isGroupSession: true }, expected: false },
+    { label: 'a quick challenge', session: { isQuickChallenge: true }, expected: false },
+  ])('$label: $expected', ({ session, expected }) => {
+    expect(takesPartInGoalSets(session)).toBe(expected);
+  });
+
+  it('the group mark leaves the session kind unchanged', () => {
+    expect(classifySession({ isQuickChallenge: false, isGroupSession: true })).toEqual({ sessionKind: 'templateless' });
   });
 });

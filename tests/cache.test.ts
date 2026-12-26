@@ -1129,6 +1129,22 @@ describe('decryptSession: session-feedback decode tolerance', () => {
     expect(decoded.goalSnapshot).toBeNull();
   });
 
+  it.each([
+    { label: 'the JSON literal true', extra: { gs: true }, expected: true },
+    { label: 'a missing key', extra: {}, expected: false },
+    { label: 'false', extra: { gs: false }, expected: false },
+    { label: 'the string "true"', extra: { gs: 'true' }, expected: false },
+    { label: 'the number 1', extra: { gs: 1 }, expected: false },
+  ])('gs as $label reads as isGroupSession $expected', ({ extra, expected }) => {
+    const row = makeEncryptedSessionRow({ st: 1_709_000_000_000, et: 1_709_003_600_000, ...extra });
+    expect(decryptSession(row, FEEDBACK_TEST_KEY_B64).isGroupSession).toBe(expected);
+  });
+
+  it('a plaintext pre-encryption row is no group session', () => {
+    const { encryptedPayload: _payload, ...row } = makeEncryptedSessionRow({ st: 1, et: 2, gs: true });
+    expect(decryptSession(row, FEEDBACK_TEST_KEY_B64).isGroupSession).toBe(false);
+  });
+
   it('a malformed goal entry is dropped and valid entries are kept', () => {
     const row = makeEncryptedSessionRow({
       st: 1_709_000_000_000, et: 1_709_003_600_000,

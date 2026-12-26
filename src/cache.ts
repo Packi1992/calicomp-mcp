@@ -329,8 +329,7 @@ function decodeGoalEntry(entry: unknown): SessionGoal | null {
 
 /**
  * Decode the goal snapshot (`tg`, D-28). `null` when `tg` is absent or not an array
- * (legacy row, or a free/group/QuickChallenge session that never had a template to
- * snapshot) — an array (possibly empty after dropping malformed entries) otherwise.
+ * (legacy row, a group/QuickChallenge session, or a free session without any target) — an array (possibly empty after dropping malformed entries) otherwise.
  */
 function decodeGoals(tg: unknown): SessionGoal[] | null {
   if (!Array.isArray(tg)) return null;
@@ -350,11 +349,12 @@ function decodeGoals(tg: unknown): SessionGoal[] | null {
  *   et <= 0 means the session is still ongoing → endTime = undefined.
  *   Phase 151 (FB-03/FB-09/D-28): additionally decode `feedback` (tolerant, field by
  *   field) and `goalSnapshot` — `st`/`et` remain the ONLY hard check (T-151-45).
+ *   Phase 188 (protocol 1.62): `gs` marks a group session only as the JSON literal `true`.
  *
  * Plaintext path (no encryptedPayload):
  *   Use plaintext startTime / endTime unchanged (pre-encryption row). A plaintext row
  *   predates this payload's feedback keys entirely — both scales read `never_asked`,
- *   comment and goalSnapshot are `null`.
+ *   comment and goalSnapshot are `null`, and it is no group session.
  */
 export function decryptSession(s: SyncSessionDto, keyB64: string): DecryptedSession {
   const { encryptedPayload, startTime, endTime, ...rest } = s;
@@ -380,9 +380,10 @@ export function decryptSession(s: SyncSessionDto, keyB64: string): DecryptedSess
       endTime: d.et > 0 ? d.et : undefined,
       feedback: decodeFeedback(d),
       goalSnapshot: decodeGoals(d.tg),
+      isGroupSession: d.gs === true,
     };
   }
-  return { ...rest, startTime, endTime, feedback: emptySessionFeedback(), goalSnapshot: null };
+  return { ...rest, startTime, endTime, feedback: emptySessionFeedback(), goalSnapshot: null, isGroupSession: false };
 }
 
 /**

@@ -110,8 +110,9 @@ export interface GetHistoryArgs {
  * goal attainment through a dedicated adherence tool, never the raw snapshot; giving
  * this type no field to carry it enforces the omission at compile time, the same
  * pattern `DecryptedPlannedWorkout` already uses for `calendarEventId`/`createdAt`.
+ * `isGroupSession` (Phase 188) is omitted too: only Rule H reads it, this output stays as it was.
  */
-export interface GetHistorySessionItem extends Omit<DecryptedSession, 'goalSnapshot'> {
+export interface GetHistorySessionItem extends Omit<DecryptedSession, 'goalSnapshot' | 'isGroupSession'> {
   sessionKind: SessionKind;
   templateStatus?: TemplateStatus;
 }
@@ -270,7 +271,8 @@ export function getHistory(
   // is destructured out here (Phase 151, D-26) — the coach never sees it via this tool.
   const templatesById = buildTemplateIndex(snapshot.templates);
   const classifiedSessions: GetHistorySessionItem[] = sessions.map(s => {
-    const { goalSnapshot: _goalSnapshot, ...sessionWithoutGoalSnapshot } = s;
+    const { goalSnapshot: _goalSnapshot, isGroupSession: _isGroupSession, ...sessionWithoutGoalSnapshot } = s;
+    void _isGroupSession; // read only by Rule H (Phase 188)
     void _goalSnapshot; // deliberately discarded (D-26) — destructure-to-omit, not a bug
     return {
       ...sessionWithoutGoalSnapshot,

@@ -355,10 +355,11 @@ describe('get_history — session feedback', () => {
     });
   });
 
-  it('get_history does not output the goal snapshot', () => {
+  it('get_history does not output the goal snapshot or the group mark', () => {
     const session = buildSession({
       id: 'sess-fb-3',
       startTime: Date.parse('2024-06-01T08:00:00Z'),
+      isGroupSession: true,
       goalSnapshot: [
         { workoutExerciseId: 'we-1', exerciseId: CATALOG_EXERCISE_ID_PUSHUP, mode: 'REPS', sets: 3, targetReps: 10 },
       ],
@@ -368,6 +369,7 @@ describe('get_history — session feedback', () => {
     const result = getHistory({ from: '2024-01-01', to: '2024-12-31', limit: 200 }, snapshot);
 
     expect(result.sessions[0]).not.toHaveProperty('goalSnapshot');
+    expect(result.sessions[0]).not.toHaveProperty('isGroupSession');
   });
 });
 

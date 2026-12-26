@@ -31,7 +31,7 @@ import type { AthleteFreeText, CatalogExercise, DecryptedSnapshot } from '../typ
 /** Sessions with a set above 0 kg from which the series uses `e1rm` (§1.11, step 2). */
 const MIN_LOADED_SESSIONS = 4;
 
-/** The direction looks at this many sessions of the chosen series (§1.11, step 4). */
+/** The direction looks at this many sessions of the chosen series (§1.11, step 4); Rule H does not cut. */
 const LAST_SESSIONS = 12;
 
 export type PureStrengthMetric = 'reps' | 'e1rm' | 'timeSeconds';
@@ -44,13 +44,15 @@ export interface PureStrengthSet {
 }
 
 export interface PureStrengthSession {
+  /** Decides the order of two sessions with the same `startTime`, compared code unit by code unit. */
+  id?: string;
   startTime: number;
   sets: PureStrengthSet[];
 }
 
 export interface PureStrengthProgress {
   metric: PureStrengthMetric;
-  /** One value per session in `startTime` order, after the cut to the last 12 sessions. */
+  /** One value per session in `startTime` order, after the cut to the last sessions. */
   values: Array<number | null>;
   direction: DirectionLabel;
 }
@@ -66,6 +68,11 @@ export interface PureStrengthRow {
   exerciseNameFreeText?: AthleteFreeText;
 }
 
+function compareIds(a: string | undefined, b: string | undefined): number {
+  if (a === undefined || b === undefined || a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function bestOf(values: Array<number | null>): number | null {
   let best: number | null = null;
   for (const value of values) {
@@ -78,10 +85,15 @@ function bestOf(values: Array<number | null>): number | null {
  * The progress rule of §1.11: `mode = TIME` reads `timeSeconds`; otherwise at least four
  * sessions with a set above 0 kg read `e1rm` over exactly these sessions; otherwise `reps`
  * over all sessions. A session without such a value stands as `null`. The direction is
- * `directionOf` over the last 12 sessions of the chosen series.
+ * `directionOf` over the last `lastSessions` sessions of the chosen series; `Infinity` keeps
+ * them all (Rule H).
  */
-export function pureStrengthProgress(sessions: PureStrengthSession[], mode: string): PureStrengthProgress {
-  const ordered = [...sessions].sort((a, b) => a.startTime - b.startTime);
+export function pureStrengthProgress(
+  sessions: PureStrengthSession[],
+  mode: string,
+  lastSessions: number = LAST_SESSIONS,
+): PureStrengthProgress {
+  const ordered = [...sessions].sort((a, b) => a.startTime - b.startTime || compareIds(a.id, b.id));
   const loaded = ordered.filter((s) => s.sets.some((set) => (set.weight ?? 0) > 0));
 
   let metric: PureStrengthMetric;
@@ -97,7 +109,7 @@ export function pureStrengthProgress(sessions: PureStrengthSession[], mode: stri
     series = ordered.map((s) => bestOf(s.sets.map((set) => set.reps)));
   }
 
-  const values = series.slice(-LAST_SESSIONS);
+  const values = series.slice(-lastSessions);
   return { metric, values, direction: directionOf(values).label };
 }
 
@@ -135,7 +147,7 @@ export function computePureStrength(
 
     let row = acc.sessions.get(session.id);
     if (row === undefined) {
-      row = { startTime: session.startTime, sets: [] };
+      row = { id: session.id, startTime: session.startTime, sets: [] };
       acc.sessions.set(session.id, row);
     }
     row.sets.push({ reps: setLog.completedReps, timeSec: setLog.completedTimeSeconds, weight: setLog.weightUsed });

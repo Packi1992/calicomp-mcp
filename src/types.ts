@@ -389,10 +389,16 @@ export interface DecryptedSession extends Omit<SyncSessionDto, 'startTime' | 'en
    *  `decryptSession` itself always sets it, on every code path. */
   feedback?: SessionFeedback;
   /** Exercise-goal snapshot at training time (Phase 151, D-28) — `null` when the
-   *  session carries none (a legacy row, a plaintext pre-encryption row, or a
-   *  free/group/QuickChallenge session, none of which ever write `tg`). Optional at
-   *  the TYPE level for the same fixture-compatibility reason as `feedback` above. */
+   *  session carries none (a legacy row, a plaintext pre-encryption row, a group or
+   *  QuickChallenge session, or a free session in which no exercise had a target; free
+   *  sessions write `tg` since protocol 1.62). Optional at the TYPE level for the same
+   *  fixture-compatibility reason as `feedback` above. */
   goalSnapshot?: SessionGoal[] | null;
+  /** The group mark `gs` of the payload (Phase 188, protocol 1.62 §1.3): `true` only for
+   *  the JSON literal `true`. Known limit: a group session uploaded by an app before
+   *  protocol 1.39 carries no mark. Optional at the TYPE level for the same reason; an
+   *  absent field reads as `false`. */
+  isGroupSession?: boolean;
 }
 
 /** Set-log after decrypt-merge: all metric fields are number | null (never undefined). */
